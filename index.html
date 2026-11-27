@@ -578,8 +578,8 @@
 
         <div class="slider-block">
           <div class="slider-row">
-            <span class="slider-label">Transacciones por mes</span>
-            <span class="slider-value"><span id="trxValue">300</span><span class="unit">trx</span></span>
+            <span class="slider-label">Reservas/mes en tus hoteles propios<span class="info-tip" data-tip="Solo las reservas en hoteles con contrato tuyo. Las reservas en hoteles del marketplace de RoomBeast no tienen costo de plataforma.">i</span></span>
+            <span class="slider-value"><span id="trxValue">300</span><span class="unit">reservas</span></span>
           </div>
           <input type="range" id="trx" min="0" max="3000" value="300" step="10">
           <div class="slider-bounds"><span>0</span><span>3.000+</span></div>
@@ -588,18 +588,18 @@
         <div class="slider-block">
           <div class="slider-row">
             <span class="slider-label">Hoteles propios<span class="info-tip" data-tip="Hoteles con contrato tuyo que cargas en la plataforma. Los hoteles del marketplace de RoomBeast no cuentan y no tienen costo de plataforma.">i</span></span>
-            <span class="slider-value"><span id="htlsValue">40</span><span class="unit">hoteles</span></span>
+            <span class="slider-value"><span id="htlsValue">30</span><span class="unit">hoteles</span></span>
           </div>
-          <input type="range" id="htls" min="0" max="500" value="40" step="5">
-          <div class="slider-bounds"><span>0</span><span>500+</span></div>
+          <input type="range" id="htls" min="0" max="400" value="30" step="5">
+          <div class="slider-bounds"><span>0</span><span>400+</span></div>
         </div>
 
         <div class="slider-block">
           <div class="slider-row">
             <span class="slider-label">Usuarios con acceso</span>
-            <span class="slider-value"><span id="usrValue">5</span><span class="unit">usuarios</span></span>
+            <span class="slider-value"><span id="usrValue">3</span><span class="unit">usuarios</span></span>
           </div>
-          <input type="range" id="usr" min="0" max="50" value="5" step="1">
+          <input type="range" id="usr" min="1" max="50" value="3" step="1">
           <div class="slider-bounds"><span>0</span><span>50+</span></div>
         </div>
       </div>
@@ -608,13 +608,13 @@
       <div class="calc-result" id="resultPanel">
         <div>
           <div class="tier-badge">Plan recomendado</div>
-          <div class="tier-name" id="tierName">Growth</div>
+          <div class="tier-name" id="tierName">Starter</div>
           <div class="tier-price">
-            <span class="currency">USD</span><span id="tierPrice">1.600</span><span class="period"> / mes</span>
+            <span class="currency">USD</span><span id="tierPrice">1.000</span><span class="period"> / mes</span>
           </div>
-          <div class="tier-includes" id="tierIncludes">Base USD 1.000 + 300 transacciones + 0 hoteles propios adicionales.</div>
+          <div class="tier-includes" id="tierIncludes">Base USD 500 + 20 hoteles propios adicionales + 300 reservas en hoteles propios.</div>
           <ul class="tier-features">
-            <li>12.000+ hoteles del marketplace sin costo de plataforma</li>
+            <li>Reservas en los 12.000+ hoteles del marketplace: ilimitadas y sin costo de plataforma</li>
             <li>Reembolsable 24h antes + desayuno incluido</li>
             <li>Sistema de aprobaciones y facturación electrónica</li>
           </ul>
@@ -705,20 +705,20 @@
   </footer>
 
   <script>
-    /* ---------- PRICING CONFIG (JC 27-nov-2026) ----------
-       Total mensual = base + perTrx * transacciones + perHotel * max(0, hoteles propios - incluidos)
-       Transacción = reserva confirmada y no anulada. Hotel propio = contrato del cliente cargado en la plataforma.
-       Los hoteles del marketplace de RoomBeast no cuentan (sin costo de plataforma).
-       Starter incluye 3 usuarios; cada usuario adicional suma perUser. Growth y Scale: usuarios ilimitados.
-       Se recomienda el plan más barato. Enterprise si supera los umbrales.
+    /* ---------- PRICING CONFIG (JC 27-nov-2026, v3) ----------
+       Total = base + perHotel * max(0, hoteles propios - incluidos)
+                    + perOwnRes * reservas en hoteles propios
+                    + packPrice * ceil(max(0, usuarios - incluidos) / packSize)
+       Reservas en hoteles del marketplace: USD 0 (incentivo a comprarnos a nosotros).
+       Se recomienda el plan más barato. Enterprise sobre los umbrales.
     --------------------------------------- */
     const PLANS = [
-      { name: 'Starter', base:  500, perTrx: 4, inclHotels:  10, perHotel: 5, inclUsers: 3, perUser: 20 },
-      { name: 'Growth',  base: 1000, perTrx: 2, inclHotels:  50, perHotel: 3, inclUsers: Infinity, perUser: 0 },
-      { name: 'Scale',   base: 2000, perTrx: 1, inclHotels: 150, perHotel: 3, inclUsers: Infinity, perUser: 0 }
+      { name: 'Starter', base:  500, inclHotels:  10, perHotel: 10, perOwnRes: 1.00, inclUsers: 3,        packSize: 5,  packPrice: 100 },
+      { name: 'Growth',  base: 1000, inclHotels:  40, perHotel:  8, perOwnRes: 0.75, inclUsers: 15,       packSize: 10, packPrice: 150 },
+      { name: 'Scale',   base: 2000, inclHotels: 120, perHotel:  6, perOwnRes: 0.50, inclUsers: Infinity, packSize: 1,  packPrice: 0 }
     ];
-    const ENTERPRISE_MIN_TRX    = 1500;   // sobre esto: Enterprise
-    const ENTERPRISE_MIN_HOTELS = 300;    // sobre esto: Enterprise
+    const ENTERPRISE_MIN_TRX    = 1500;   // reservas/mes en hoteles propios
+    const ENTERPRISE_MIN_HOTELS = 300;    // hoteles propios
     const ENTERPRISE_LABEL      = 'Desde USD 4.000 / mes';
     const PRICE_ROUNDING = 10;
 
@@ -726,9 +726,9 @@
     const DEMO_URL = 'https://meetings.hubspot.com/juan-carlos110/roombeast-demo-15-min';
 
     /* ---------- LOGIC ---------- */
-    function extraUsers(p, usr) { return p.inclUsers === Infinity ? 0 : Math.max(0, usr - p.inclUsers); }
+    function userPacks(p, usr) { return p.inclUsers === Infinity ? 0 : Math.ceil(Math.max(0, usr - p.inclUsers) / p.packSize); }
     function planCost(p, trx, htls, usr) {
-      return p.base + p.perTrx * trx + p.perHotel * Math.max(0, htls - p.inclHotels) + p.perUser * extraUsers(p, usr);
+      return p.base + p.perHotel * Math.max(0, htls - p.inclHotels) + p.perOwnRes * trx + p.packPrice * userPacks(p, usr);
     }
     function bestPlan(trx, htls, usr) {
       let best = null;
@@ -756,21 +756,22 @@
         document.getElementById('tierName').textContent = 'Enterprise';
         document.getElementById('tierPrice').textContent = ENTERPRISE_LABEL;
         document.getElementById('tierIncludes').textContent =
-          'Volumen alto: más de 1.500 transacciones/mes o más de 300 hoteles propios. Pricing a medida según SLA, integraciones y soporte dedicado.';
+          'Más de 300 hoteles propios o más de 1.500 reservas/mes en hoteles propios. Pricing a medida según SLA, integraciones y soporte dedicado.';
         document.getElementById('ctaDemo').textContent = 'Hablar con ventas →';
         return;
       }
       const best = bestPlan(trx, htls, usr);
       const p = best.plan;
       const extraH = Math.max(0, htls - p.inclHotels);
+      const packs = userPacks(p, usr);
+      const parts = ['Base USD ' + formatNumber(p.base)];
+      if (extraH > 0) parts.push(formatNumber(extraH) + ' hoteles propios adicionales');
+      if (trx > 0) parts.push(formatNumber(trx) + ' reservas en hoteles propios');
+      if (packs > 0) parts.push(packs + ' paquete' + (packs === 1 ? '' : 's') + ' de +' + p.packSize + ' usuarios');
       panel.classList.remove('is-enterprise');
       document.getElementById('tierName').textContent = p.name;
       document.getElementById('tierPrice').textContent = formatNumber(roundPrice(best.cost));
-      document.getElementById('tierIncludes').textContent =
-        'Base USD ' + formatNumber(p.base) + ' (incluye ' + p.inclHotels + ' hoteles propios) + ' +
-        formatNumber(trx) + ' transacciones' +
-        (extraH > 0 ? ' + ' + formatNumber(extraH) + ' hoteles propios adicionales' : '') +
-        (extraUsers(p, usr) > 0 ? ' + ' + extraUsers(p, usr) + ' usuario' + (extraUsers(p, usr) === 1 ? '' : 's') + ' adicional' + (extraUsers(p, usr) === 1 ? '' : 'es') : '') + '.';
+      document.getElementById('tierIncludes').textContent = parts.join(' + ') + '. Reservas en el marketplace: USD 0.';
       document.getElementById('ctaDemo').textContent = 'Agendar demo de 30 min →';
     }
 
