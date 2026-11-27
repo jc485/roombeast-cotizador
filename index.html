@@ -596,7 +596,15 @@
           <input type="range" id="htls" min="10" max="400" value="30" step="5">
           <div class="slider-bounds"><span>10</span><span>400+</span></div>
         </div>
-        <p style="margin:8px 0 0;font-size:14px;color:#5b6b7a;">Usuarios ilimitados en todos los planes.</p>
+
+        <div class="slider-block">
+          <div class="slider-row">
+            <span class="slider-label">Usuarios con acceso</span>
+            <span class="slider-value"><span id="usrValue">3</span><span class="unit">usuarios</span></span>
+          </div>
+          <input type="range" id="usr" min="1" max="50" value="3" step="1">
+          <div class="slider-bounds"><span>1</span><span>50+</span></div>
+        </div>
       </div>
 
       <!-- RESULT COLUMN -->
@@ -607,7 +615,7 @@
           <div class="tier-price">
             <span class="currency">USD</span><span id="tierPrice">900</span><span class="period"> / mes</span>
           </div>
-          <div class="tier-includes" id="tierIncludes">Base USD 500 (incluye 10 hoteles propios y 100 reservas) + 20 hoteles propios adicionales + 200 reservas adicionales en hoteles propios.</div>
+          <div class="tier-includes" id="tierIncludes">Base USD 500 (incluye 10 hoteles propios, 100 reservas y 3 usuarios) + 20 hoteles propios adicionales + 200 reservas adicionales en hoteles propios.</div>
           <ul class="tier-features">
             <li>Reservas en los 12.000+ hoteles del marketplace: ilimitadas y sin costo de plataforma</li>
             <li>Reembolsable 24h antes + desayuno incluido</li>
@@ -703,15 +711,15 @@
     /* ---------- PRICING CONFIG (JC 27-nov-2026, v3) ----------
        Total = base + perHotel * max(0, hoteles propios - incluidos)
                     + perOwnRes * max(0, reservas en hoteles propios - incluidas)
-       Piso del cotizador: 100 reservas y 10 hoteles propios = USD 500 (Starter).
-                    (usuarios ilimitados en todos los planes: no suman costo)
+       Piso del cotizador: 100 reservas, 10 hoteles propios y 1 usuario = USD 500 (Starter).
+                    + perUser * max(0, usuarios - incluidos)   (USD 20 por usuario adicional)
        Reservas en hoteles del marketplace: USD 0 (incentivo a comprarnos a nosotros).
        Se recomienda el plan más barato. Enterprise sobre los umbrales.
     --------------------------------------- */
     const PLANS = [
-      { name: 'Starter', base:  500, inclHotels:  10, inclRes:  100, perHotel: 10, perOwnRes: 1.00, inclUsers: Infinity, packSize: 1, packPrice: 0 },
-      { name: 'Growth',  base: 1000, inclHotels:  40, inclRes:  400, perHotel:  8, perOwnRes: 0.75, inclUsers: Infinity, packSize: 1, packPrice: 0 },
-      { name: 'Scale',   base: 2000, inclHotels: 120, inclRes: 1000, perHotel:  6, perOwnRes: 0.50, inclUsers: Infinity, packSize: 1,  packPrice: 0 }
+      { name: 'Starter', base:  500, inclHotels:  10, inclRes:  100, perHotel: 10, perOwnRes: 1.00, inclUsers: 3,  perUser: 20 },
+      { name: 'Growth',  base: 1000, inclHotels:  40, inclRes:  400, perHotel:  8, perOwnRes: 0.75, inclUsers: 10, perUser: 20 },
+      { name: 'Scale',   base: 2000, inclHotels: 120, inclRes: 1000, perHotel:  6, perOwnRes: 0.50, inclUsers: 25, perUser: 20 }
     ];
     const ENTERPRISE_MIN_TRX    = 1500;   // reservas/mes en hoteles propios
     const ENTERPRISE_MIN_HOTELS = 300;    // hoteles propios
@@ -722,9 +730,9 @@
     const DEMO_URL = 'https://meetings.hubspot.com/juan-carlos110/roombeast-demo-15-min';
 
     /* ---------- LOGIC ---------- */
-    function userPacks(p, usr) { return p.inclUsers === Infinity ? 0 : Math.ceil(Math.max(0, usr - p.inclUsers) / p.packSize); }
+    function extraUsers(p, usr) { return Math.max(0, usr - p.inclUsers); }
     function planCost(p, trx, htls, usr) {
-      return p.base + p.perHotel * Math.max(0, htls - p.inclHotels) + p.perOwnRes * Math.max(0, trx - p.inclRes) + p.packPrice * userPacks(p, usr);
+      return p.base + p.perHotel * Math.max(0, htls - p.inclHotels) + p.perOwnRes * Math.max(0, trx - p.inclRes) + p.perUser * extraUsers(p, usr);
     }
     function bestPlan(trx, htls, usr) {
       let best = null;
@@ -740,10 +748,11 @@
     function updateResult() {
       const trx  = parseInt(document.getElementById('trx').value, 10);
       const htls = parseInt(document.getElementById('htls').value, 10);
-      const usr  = 1; // usuarios ilimitados
+      const usr  = parseInt(document.getElementById('usr').value, 10);
 
       document.getElementById('trxValue').textContent  = formatNumber(trx);
       document.getElementById('htlsValue').textContent = formatNumber(htls);
+      document.getElementById('usrValue').textContent  = formatNumber(usr);
 
       const panel = document.getElementById('resultPanel');
       if (trx > ENTERPRISE_MIN_TRX || htls > ENTERPRISE_MIN_HOTELS) {
@@ -758,11 +767,12 @@
       const best = bestPlan(trx, htls, usr);
       const p = best.plan;
       const extraH = Math.max(0, htls - p.inclHotels);
-      const packs = userPacks(p, usr);
+      const xu = extraUsers(p, usr);
       const extraR = Math.max(0, trx - p.inclRes);
-      const parts = ['Base USD ' + formatNumber(p.base) + ' (incluye ' + p.inclHotels + ' hoteles propios y ' + formatNumber(p.inclRes) + ' reservas)'];
+      const parts = ['Base USD ' + formatNumber(p.base) + ' (incluye ' + p.inclHotels + ' hoteles propios, ' + formatNumber(p.inclRes) + ' reservas y ' + p.inclUsers + ' usuarios)'];
       if (extraH > 0) parts.push(formatNumber(extraH) + ' hoteles propios adicionales');
       if (extraR > 0) parts.push(formatNumber(extraR) + ' reservas adicionales en hoteles propios');
+      if (xu > 0) parts.push(xu + ' usuario' + (xu === 1 ? '' : 's') + ' adicional' + (xu === 1 ? '' : 'es'));
       panel.classList.remove('is-enterprise');
       document.getElementById('tierName').textContent = p.name;
       document.getElementById('tierPrice').textContent = formatNumber(roundPrice(best.cost));
@@ -771,7 +781,7 @@
     }
 
     /* ---------- WIRE UP SLIDERS ---------- */
-    ['trx', 'htls'].forEach(id => {
+    ['trx', 'htls', 'usr'].forEach(id => {
       document.getElementById(id).addEventListener('input', updateResult);
     });
     updateResult();
