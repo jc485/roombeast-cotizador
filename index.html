@@ -709,12 +709,13 @@
        Total mensual = base + perTrx * transacciones + perHotel * max(0, hoteles propios - incluidos)
        Transacción = reserva confirmada y no anulada. Hotel propio = contrato del cliente cargado en la plataforma.
        Los hoteles del marketplace de RoomBeast no cuentan (sin costo de plataforma).
-       Se recomienda el plan más barato que admita los usuarios pedidos. Enterprise si supera los umbrales.
+       Starter incluye 3 usuarios; cada usuario adicional suma perUser. Growth y Scale: usuarios ilimitados.
+       Se recomienda el plan más barato. Enterprise si supera los umbrales.
     --------------------------------------- */
     const PLANS = [
-      { name: 'Starter', base:  500, perTrx: 4, inclHotels:  10, perHotel: 5, maxUsers: 3 },
-      { name: 'Growth',  base: 1000, perTrx: 2, inclHotels:  50, perHotel: 3, maxUsers: Infinity },
-      { name: 'Scale',   base: 2000, perTrx: 1, inclHotels: 150, perHotel: 3, maxUsers: Infinity }
+      { name: 'Starter', base:  500, perTrx: 4, inclHotels:  10, perHotel: 5, inclUsers: 3, perUser: 20 },
+      { name: 'Growth',  base: 1000, perTrx: 2, inclHotels:  50, perHotel: 3, inclUsers: Infinity, perUser: 0 },
+      { name: 'Scale',   base: 2000, perTrx: 1, inclHotels: 150, perHotel: 3, inclUsers: Infinity, perUser: 0 }
     ];
     const ENTERPRISE_MIN_TRX    = 1500;   // sobre esto: Enterprise
     const ENTERPRISE_MIN_HOTELS = 300;    // sobre esto: Enterprise
@@ -725,14 +726,14 @@
     const DEMO_URL = 'https://meetings.hubspot.com/juan-carlos110/roombeast-demo-15-min';
 
     /* ---------- LOGIC ---------- */
-    function planCost(p, trx, htls) {
-      return p.base + p.perTrx * trx + p.perHotel * Math.max(0, htls - p.inclHotels);
+    function extraUsers(p, usr) { return p.inclUsers === Infinity ? 0 : Math.max(0, usr - p.inclUsers); }
+    function planCost(p, trx, htls, usr) {
+      return p.base + p.perTrx * trx + p.perHotel * Math.max(0, htls - p.inclHotels) + p.perUser * extraUsers(p, usr);
     }
     function bestPlan(trx, htls, usr) {
       let best = null;
       for (const p of PLANS) {
-        if (usr > p.maxUsers) continue;
-        const c = planCost(p, trx, htls);
+        const c = planCost(p, trx, htls, usr);
         if (!best || c < best.cost) best = { plan: p, cost: c };
       }
       return best;
@@ -768,7 +769,8 @@
       document.getElementById('tierIncludes').textContent =
         'Base USD ' + formatNumber(p.base) + ' (incluye ' + p.inclHotels + ' hoteles propios) + ' +
         formatNumber(trx) + ' transacciones' +
-        (extraH > 0 ? ' + ' + formatNumber(extraH) + ' hoteles propios adicionales' : '') + '.';
+        (extraH > 0 ? ' + ' + formatNumber(extraH) + ' hoteles propios adicionales' : '') +
+        (extraUsers(p, usr) > 0 ? ' + ' + extraUsers(p, usr) + ' usuario' + (extraUsers(p, usr) === 1 ? '' : 's') + ' adicional' + (extraUsers(p, usr) === 1 ? '' : 'es') : '') + '.';
       document.getElementById('ctaDemo').textContent = 'Agendar demo de 30 min →';
     }
 
