@@ -581,8 +581,8 @@
             <span class="slider-label">Reservas/mes en tus hoteles propios<span class="info-tip" data-tip="Solo las reservas en hoteles con contrato tuyo. Las reservas en hoteles del marketplace de RoomBeast no tienen costo de plataforma.">i</span></span>
             <span class="slider-value"><span id="trxValue">300</span><span class="unit">reservas</span></span>
           </div>
-          <input type="range" id="trx" min="0" max="3000" value="300" step="10">
-          <div class="slider-bounds"><span>0</span><span>3.000+</span></div>
+          <input type="range" id="trx" min="100" max="3000" value="300" step="10">
+          <div class="slider-bounds"><span>100</span><span>3.000+</span></div>
         </div>
 
         <div class="slider-block">
@@ -590,8 +590,8 @@
             <span class="slider-label">Hoteles propios<span class="info-tip" data-tip="Hoteles con contrato tuyo que cargas en la plataforma. Los hoteles del marketplace de RoomBeast no cuentan y no tienen costo de plataforma.">i</span></span>
             <span class="slider-value"><span id="htlsValue">30</span><span class="unit">hoteles</span></span>
           </div>
-          <input type="range" id="htls" min="0" max="400" value="30" step="5">
-          <div class="slider-bounds"><span>0</span><span>400+</span></div>
+          <input type="range" id="htls" min="10" max="400" value="30" step="5">
+          <div class="slider-bounds"><span>10</span><span>400+</span></div>
         </div>
 
         <div class="slider-block">
@@ -600,7 +600,7 @@
             <span class="slider-value"><span id="usrValue">3</span><span class="unit">usuarios</span></span>
           </div>
           <input type="range" id="usr" min="1" max="50" value="3" step="1">
-          <div class="slider-bounds"><span>0</span><span>50+</span></div>
+          <div class="slider-bounds"><span>1</span><span>50+</span></div>
         </div>
       </div>
 
@@ -610,9 +610,9 @@
           <div class="tier-badge">Plan recomendado</div>
           <div class="tier-name" id="tierName">Starter</div>
           <div class="tier-price">
-            <span class="currency">USD</span><span id="tierPrice">1.000</span><span class="period"> / mes</span>
+            <span class="currency">USD</span><span id="tierPrice">900</span><span class="period"> / mes</span>
           </div>
-          <div class="tier-includes" id="tierIncludes">Base USD 500 + 20 hoteles propios adicionales + 300 reservas en hoteles propios.</div>
+          <div class="tier-includes" id="tierIncludes">Base USD 500 (incluye 10 hoteles propios y 100 reservas) + 20 hoteles propios adicionales + 200 reservas adicionales en hoteles propios.</div>
           <ul class="tier-features">
             <li>Reservas en los 12.000+ hoteles del marketplace: ilimitadas y sin costo de plataforma</li>
             <li>Reembolsable 24h antes + desayuno incluido</li>
@@ -707,15 +707,16 @@
   <script>
     /* ---------- PRICING CONFIG (JC 27-nov-2026, v3) ----------
        Total = base + perHotel * max(0, hoteles propios - incluidos)
-                    + perOwnRes * reservas en hoteles propios
+                    + perOwnRes * max(0, reservas en hoteles propios - incluidas)
+       Piso del cotizador: 100 reservas, 10 hoteles propios y 1 usuario = USD 500 (Starter).
                     + packPrice * ceil(max(0, usuarios - incluidos) / packSize)
        Reservas en hoteles del marketplace: USD 0 (incentivo a comprarnos a nosotros).
        Se recomienda el plan más barato. Enterprise sobre los umbrales.
     --------------------------------------- */
     const PLANS = [
-      { name: 'Starter', base:  500, inclHotels:  10, perHotel: 10, perOwnRes: 1.00, inclUsers: 3,        packSize: 5,  packPrice: 100 },
-      { name: 'Growth',  base: 1000, inclHotels:  40, perHotel:  8, perOwnRes: 0.75, inclUsers: 15,       packSize: 10, packPrice: 150 },
-      { name: 'Scale',   base: 2000, inclHotels: 120, perHotel:  6, perOwnRes: 0.50, inclUsers: Infinity, packSize: 1,  packPrice: 0 }
+      { name: 'Starter', base:  500, inclHotels:  10, inclRes:  100, perHotel: 10, perOwnRes: 1.00, inclUsers: 3,        packSize: 5,  packPrice: 100 },
+      { name: 'Growth',  base: 1000, inclHotels:  40, inclRes:  400, perHotel:  8, perOwnRes: 0.75, inclUsers: 15,       packSize: 10, packPrice: 150 },
+      { name: 'Scale',   base: 2000, inclHotels: 120, inclRes: 1000, perHotel:  6, perOwnRes: 0.50, inclUsers: Infinity, packSize: 1,  packPrice: 0 }
     ];
     const ENTERPRISE_MIN_TRX    = 1500;   // reservas/mes en hoteles propios
     const ENTERPRISE_MIN_HOTELS = 300;    // hoteles propios
@@ -728,7 +729,7 @@
     /* ---------- LOGIC ---------- */
     function userPacks(p, usr) { return p.inclUsers === Infinity ? 0 : Math.ceil(Math.max(0, usr - p.inclUsers) / p.packSize); }
     function planCost(p, trx, htls, usr) {
-      return p.base + p.perHotel * Math.max(0, htls - p.inclHotels) + p.perOwnRes * trx + p.packPrice * userPacks(p, usr);
+      return p.base + p.perHotel * Math.max(0, htls - p.inclHotels) + p.perOwnRes * Math.max(0, trx - p.inclRes) + p.packPrice * userPacks(p, usr);
     }
     function bestPlan(trx, htls, usr) {
       let best = null;
@@ -764,9 +765,10 @@
       const p = best.plan;
       const extraH = Math.max(0, htls - p.inclHotels);
       const packs = userPacks(p, usr);
-      const parts = ['Base USD ' + formatNumber(p.base)];
+      const extraR = Math.max(0, trx - p.inclRes);
+      const parts = ['Base USD ' + formatNumber(p.base) + ' (incluye ' + p.inclHotels + ' hoteles propios y ' + formatNumber(p.inclRes) + ' reservas)'];
       if (extraH > 0) parts.push(formatNumber(extraH) + ' hoteles propios adicionales');
-      if (trx > 0) parts.push(formatNumber(trx) + ' reservas en hoteles propios');
+      if (extraR > 0) parts.push(formatNumber(extraR) + ' reservas adicionales en hoteles propios');
       if (packs > 0) parts.push(packs + ' paquete' + (packs === 1 ? '' : 's') + ' de +' + p.packSize + ' usuarios');
       panel.classList.remove('is-enterprise');
       document.getElementById('tierName').textContent = p.name;
